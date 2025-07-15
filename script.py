@@ -262,10 +262,11 @@
 
 
 
+from bson import ObjectId
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_pymongo import PyMongo
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
 
@@ -406,6 +407,84 @@ def save_url():
 #             status_code=500,
 #             message=str(e)
 #         )
+
+
+
+@app.route('/api/links/<link_id>', methods=['PUT'])
+def update_link(link_id):
+    """Update an existing URL"""
+    data = request.get_json()
+
+    # Validate input
+    if not data or 'url' not in data:
+        return standard_response(
+            success=False,
+            status_code=400,
+            message="URL is required for update"
+        )
+
+    try:
+        # Check if the link exists
+        existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+        if not existing_link:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="Link not found"
+            )
+
+        # Prepare update data
+        update_data = {
+            'url': data['url'],
+            'updated_at': datetime.utcnow()
+        }
+
+        # Add optional fields if provided
+        if 'user_name' in data:
+            update_data['user_name'] = data['user_name']
+
+        # Update the link in MongoDB
+        result = mongo.db.urls.update_one(
+            {'_id': ObjectId(link_id)},
+            {'$set': update_data}
+        )
+
+        if result.modified_count == 1:
+            # Get the updated document
+            updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+            updated_link = convert_objectid_to_str(updated_link)
+            updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+            if 'updated_at' in updated_link:
+                updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+
+            return standard_response(
+                message="Link updated successfully",
+                data=updated_link
+            )
+        else:
+            return standard_response(
+                success=False,
+                status_code=500,
+                message="Failed to update link"
+            )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e))
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 @app.route('/api/metadata', methods=['POST'])
@@ -587,30 +666,129 @@ def track_link():
         )
 
 
+
+
+
+
+
+
+# @app.route('/api/stats', methods=['GET'])
+# def get_link_stats():
+#     """Get link hit statistics"""
+#     try:
+#         # Get all URLs with their hit counts
+#         urls = list(mongo.db.urls.find({}, {'url': 1, 'hit_count': 1, '_id': 0}))
+#
+#         # Convert to a more readable format
+#         stats = [{'url': url['url'], 'hit_count': url.get('hit_count', 0)} for url in urls]
+#
+#         return standard_response(
+#             message="Link statistics retrieved successfully",
+#             data={
+#                 'total_links': len(urls),
+#                 'links': stats
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
 @app.route('/api/stats', methods=['GET'])
 def get_link_stats():
-    """Get link hit statistics"""
+    """Get link hit statistics with optional date range filtering"""
     try:
-        # Get all URLs with their hit counts
-        urls = list(mongo.db.urls.find({}, {'url': 1, 'hit_count': 1, '_id': 0}))
+        # Get optional date range parameters
+        start_date_str = request.args.get('start_date')
+        end_date_str = request.args.get('end_date')
 
-        # Convert to a more readable format
-        stats = [{'url': url['url'], 'hit_count': url.get('hit_count', 0)} for url in urls]
+        # Initialize date filters
+        date_filter = {}
+        if start_date_str or end_date_str:
+            try:
+                if start_date_str:
+                    start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+                    date_filter['$gte'] = start_date
+                if end_date_str:
+                    end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+                    # Include the entire end date by adding 1 day
+                    end_date = end_date + timedelta(days=1)
+                    date_filter['$lt'] = end_date
+            except ValueError:
+                return standard_response(
+                    success=False,
+                    status_code=400,
+                    message="Invalid date format. Use YYYY-MM-DD"
+                )
+
+        # Base query projection
+        projection = {'url': 1, 'hit_count': 1, '_id': 0}
+
+        # If date range is specified, we'll need access_logs for filtering
+        if date_filter:
+            projection['access_logs'] = 1
+
+        # Get all URLs with their basic info
+        urls = list(mongo.db.urls.find({}, projection))
+
+        # Process each URL
+        stats = []
+        for url in urls:
+            url_stat = {
+                'url': url['url'],
+                'hits': url.get('hit_count', 0)  # Default to total hits
+            }
+
+            # Calculate filtered hits if date range is specified
+            if date_filter and 'access_logs' in url:
+                filtered_hits = 0
+                for log in url.get('access_logs', []):
+                    if ('$gte' in date_filter and log['timestamp'] < date_filter['$gte']) or \
+                            ('$lt' in date_filter and log['timestamp'] >= date_filter['$lt']):
+                        continue
+                    filtered_hits += 1
+
+                url_stat['hits'] = filtered_hits
+
+            stats.append(url_stat)
+
+        response_data = {
+            'total_links': len(urls),
+            'links': stats
+        }
+
+        # Add date range info if filtering was applied
+        if date_filter:
+            response_data['date_filter'] = {
+                'start_date': start_date_str,
+                'end_date': end_date_str
+            }
+        else:
+            response_data['date_filter'] = None
 
         return standard_response(
             message="Link statistics retrieved successfully",
-            data={
-                'total_links': len(urls),
-                'links': stats
-            }
+            data=response_data
         )
 
     except Exception as e:
         return standard_response(
             success=False,
             status_code=500,
-            message=str(e)
-        )
+            message=str(e))
+
+
+
+
+
+
+
+
+
 
 
 @app.route('/api/links', methods=['GET'])
