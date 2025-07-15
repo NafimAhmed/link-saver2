@@ -698,6 +698,90 @@ def track_link():
 #         )
 
 
+# @app.route('/api/stats', methods=['GET'])
+# def get_link_stats():
+#     """Get link hit statistics with optional date range filtering"""
+#     try:
+#         # Get optional date range parameters
+#         start_date_str = request.args.get('start_date')
+#         end_date_str = request.args.get('end_date')
+#
+#         # Initialize date filters
+#         date_filter = {}
+#         if start_date_str or end_date_str:
+#             try:
+#                 if start_date_str:
+#                     start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+#                     date_filter['$gte'] = start_date
+#                 if end_date_str:
+#                     end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+#                     # Include the entire end date by adding 1 day
+#                     end_date = end_date + timedelta(days=1)
+#                     date_filter['$lt'] = end_date
+#             except ValueError:
+#                 return standard_response(
+#                     success=False,
+#                     status_code=400,
+#                     message="Invalid date format. Use YYYY-MM-DD"
+#                 )
+#
+#         # Base query projection
+#         projection = {'url': 1, 'hit_count': 1, '_id': 0}
+#
+#         # If date range is specified, we'll need access_logs for filtering
+#         if date_filter:
+#             projection['access_logs'] = 1
+#
+#         # Get all URLs with their basic info
+#         urls = list(mongo.db.urls.find({}, projection))
+#
+#         # Process each URL
+#         stats = []
+#         for url in urls:
+#             url_stat = {
+#                 'url': url['url'],
+#                 'hits': url.get('hit_count', 0)  # Default to total hits
+#             }
+#
+#             # Calculate filtered hits if date range is specified
+#             if date_filter and 'access_logs' in url:
+#                 filtered_hits = 0
+#                 for log in url.get('access_logs', []):
+#                     if ('$gte' in date_filter and log['timestamp'] < date_filter['$gte']) or \
+#                             ('$lt' in date_filter and log['timestamp'] >= date_filter['$lt']):
+#                         continue
+#                     filtered_hits += 1
+#
+#                 url_stat['hits'] = filtered_hits
+#
+#             stats.append(url_stat)
+#
+#         response_data = {
+#             'total_links': len(urls),
+#             'links': stats
+#         }
+#
+#         # Add date range info if filtering was applied
+#         if date_filter:
+#             response_data['date_filter'] = {
+#                 'start_date': start_date_str,
+#                 'end_date': end_date_str
+#             }
+#         else:
+#             response_data['date_filter'] = None
+#
+#         return standard_response(
+#             message="Link statistics retrieved successfully",
+#             data=response_data
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e))
+
+
 @app.route('/api/stats', methods=['GET'])
 def get_link_stats():
     """Get link hit statistics with optional date range filtering"""
@@ -725,12 +809,19 @@ def get_link_stats():
                     message="Invalid date format. Use YYYY-MM-DD"
                 )
 
-        # Base query projection
-        projection = {'url': 1, 'hit_count': 1, '_id': 0}
-
-        # If date range is specified, we'll need access_logs for filtering
-        if date_filter:
-            projection['access_logs'] = 1
+        # Base query projection - include all needed fields
+        projection = {
+            'url': 1,
+            'hit_count': 1,
+            'user_name': 1,
+            '_id': 1,  # Include the ObjectId
+            'access_logs': 1  # Only needed if date filtering
+        } if date_filter else {
+            'url': 1,
+            'hit_count': 1,
+            'user_name': 1,
+            '_id': 1
+        }
 
         # Get all URLs with their basic info
         urls = list(mongo.db.urls.find({}, projection))
@@ -739,7 +830,9 @@ def get_link_stats():
         stats = []
         for url in urls:
             url_stat = {
+                'id': str(url['_id']),  # Convert ObjectId to string
                 'url': url['url'],
+                'user_name': url.get('user_name', 'anonymous'),  # Default to 'anonymous' if not set
                 'hits': url.get('hit_count', 0)  # Default to total hits
             }
 
@@ -780,6 +873,11 @@ def get_link_stats():
             success=False,
             status_code=500,
             message=str(e))
+
+
+
+
+
 
 
 
