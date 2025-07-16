@@ -789,7 +789,7 @@ def get_link_stats():
         # Get optional date range parameters
         start_date_str = request.args.get('start_date')
         end_date_str = request.args.get('end_date')
-
+  
         # Initialize date filters
         date_filter = {}
         if start_date_str or end_date_str:
