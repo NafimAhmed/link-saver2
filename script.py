@@ -1238,6 +1238,58 @@ def get_link_stats():
 
 ########################################################################
 
+
+
+@app.route('/api/links/<link_id>', methods=['DELETE'])
+def delete_link(link_id):
+    """Delete a link and its associated image"""
+    try:
+        # Find the link first to check if it exists and get image_id
+        link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+        if not link:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="Link not found"
+            )
+
+        # Delete associated image if exists
+        if 'image_id' in link and link['image_id']:
+            try:
+                fs.delete(ObjectId(link['image_id']))
+            except:
+                # If image deletion fails, continue with link deletion
+                pass
+
+        # Delete the link document
+        result = mongo.db.urls.delete_one({'_id': ObjectId(link_id)})
+
+        if result.deleted_count == 1:
+            return standard_response(
+                message="Link deleted successfully"
+            )
+        else:
+            return standard_response(
+                success=False,
+                status_code=500,
+                message="Failed to delete link"
+            )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+
+
+
+
+
+
+
 @app.route('/api/links', methods=['GET'])
 def get_urls():
     """Get all saved URLs"""
