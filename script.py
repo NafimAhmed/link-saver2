@@ -898,19 +898,90 @@ def get_link_image(link_id):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# @app.route('/api/links/<link_id>', methods=['PUT'])
+# def update_link(link_id):
+#     """Update an existing URL"""
+#     data = request.get_json()
+#
+#     # Validate input
+#     if not data or 'url' not in data:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="URL is required for update"
+#         )
+#
+#     try:
+#         # Check if the link exists
+#         existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#         if not existing_link:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="Link not found"
+#             )
+#
+#         # Prepare update data
+#         update_data = {
+#             'url': data['url'],
+#             'updated_at': datetime.utcnow()
+#         }
+#
+#         # Add optional fields if provided
+#         if 'user_name' in data:
+#             update_data['user_name'] = data['user_name']
+#
+#         # Update the link in MongoDB
+#         result = mongo.db.urls.update_one(
+#             {'_id': ObjectId(link_id)},
+#             {'$set': update_data}
+#         )
+#
+#         if result.modified_count == 1:
+#             # Get the updated document
+#             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#             updated_link = convert_objectid_to_str(updated_link)
+#             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+#             if 'updated_at' in updated_link:
+#                 updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+#
+#             return standard_response(
+#                 message="Link updated successfully",
+#                 data=updated_link
+#             )
+#         else:
+#             return standard_response(
+#                 success=False,
+#                 status_code=500,
+#                 message="Failed to update link"
+#             )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e))
+
+
 @app.route('/api/links/<link_id>', methods=['PUT'])
 def update_link(link_id):
-    """Update an existing URL"""
-    data = request.get_json()
-
-    # Validate input
-    if not data or 'url' not in data:
-        return standard_response(
-            success=False,
-            status_code=400,
-            message="URL is required for update"
-        )
-
+    """Update an existing URL and/or its image"""
     try:
         # Check if the link exists
         existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
@@ -921,14 +992,42 @@ def update_link(link_id):
                 message="Link not found"
             )
 
-        # Prepare update data
-        update_data = {
-            'url': data['url'],
-            'updated_at': datetime.utcnow()
-        }
+        # Initialize variables
+        file_id = None
+        update_data = {'updated_at': datetime.utcnow()}
 
-        # Add optional fields if provided
-        if 'user_name' in data:
+        # Handle file upload if present
+        if 'file' in request.files:
+            file = request.files['file']
+            if file.filename != '':
+                # Delete old image if exists
+                if 'image_id' in existing_link and existing_link['image_id']:
+                    try:
+                        fs.delete(ObjectId(existing_link['image_id']))
+                    except:
+                        pass
+
+                # Save new file to GridFS
+                file_id = fs.put(file, filename=file.filename, content_type=file.content_type)
+                update_data['image_id'] = str(file_id)
+
+        # Get JSON data (either from form or separate JSON)
+        data = request.form.to_dict() if request.files else request.get_json()
+
+        # Validate at least one update field is present
+        if not data and not file_id:
+            return standard_response(
+                success=False,
+                status_code=400,
+                message="No update data provided"
+            )
+
+        # Add URL update if provided
+        if data and 'url' in data:
+            update_data['url'] = data['url']
+
+        # Add user_name update if provided
+        if data and 'user_name' in data:
             update_data['user_name'] = data['user_name']
 
         # Update the link in MongoDB
@@ -942,14 +1041,25 @@ def update_link(link_id):
             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
             updated_link = convert_objectid_to_str(updated_link)
             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
-            if 'updated_at' in updated_link:
-                updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+            updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+
+            # Add image URL if exists
+            if 'image_id' in updated_link and updated_link['image_id']:
+                base_url = request.url_root.rstrip('/')
+                updated_link['image_url'] = f"{base_url}/api/links/{link_id}/image"
+            else:
+                updated_link['image_url'] = None
+
+            updated_link['has_image'] = 'image_id' in updated_link and updated_link['image_id'] is not None
 
             return standard_response(
                 message="Link updated successfully",
                 data=updated_link
             )
         else:
+            # Clean up if update failed but we saved a new image
+            if file_id:
+                fs.delete(file_id)
             return standard_response(
                 success=False,
                 status_code=500,
@@ -957,10 +1067,26 @@ def update_link(link_id):
             )
 
     except Exception as e:
+        # Clean up if error occurred but we saved a new image
+        if 'file_id' in locals() and file_id:
+            fs.delete(file_id)
         return standard_response(
             success=False,
             status_code=500,
-            message=str(e))
+            message=str(e)
+        )
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 @app.route('/api/metadata', methods=['POST'])
