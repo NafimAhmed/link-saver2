@@ -1524,6 +1524,130 @@ def get_urls():
 ##################################################################################
 
 
+# @app.route('/api/track-ip', methods=['POST'])
+# def track_link_ip():
+#     """Track a link hit with IP address"""
+#     try:
+#         url = request.json.get('url')
+#         if not url:
+#             return standard_response(
+#                 success=False,
+#                 status_code=400,
+#                 message="URL is required"
+#             )
+#
+#         # Get client IP address
+#         if request.headers.getlist("X-Forwarded-For"):
+#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
+#         else:
+#             ip_address = request.remote_addr
+#
+#         # Find the URL in database
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="URL not found"
+#             )
+#
+#         # Get current date (UTC)
+#         current_date = datetime.utcnow().date()
+#         date_str = current_date.isoformat()
+#
+#         # Update tracking data
+#         update_result = mongo.db.urls.update_one(
+#             {'_id': url_doc['_id']},
+#             {
+#                 '$inc': {'hit_count': 1},
+#                 '$push': {
+#                     'access_logs': {
+#                         'ip': ip_address,
+#                         'timestamp': datetime.utcnow()
+#                     }
+#                 },
+#                 '$inc': {f'ip_clicks.{ip_address}.{date_str}': 1}
+#             },
+#             upsert=True
+#         )
+#
+#         # If the ip_clicks field doesn't exist for this IP, initialize it
+#         if update_result.modified_count == 0:
+#             mongo.db.urls.update_one(
+#                 {'_id': url_doc['_id']},
+#                 {
+#                     '$set': {
+#                         f'ip_clicks.{ip_address}.{date_str}': 1
+#                     }
+#                 }
+#             )
+#
+#         return standard_response(
+#             message="Link access tracked successfully",
+#             data={
+#                 'url': url,
+#                 'ip': ip_address,
+#                 'date': date_str,
+#                 'total_hits': url_doc.get('hit_count', 0) + 1
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+#
+#
+#
+# @app.route('/api/ip-stats', methods=['GET'])
+# def get_ip_stats():
+#     """Get IP-based click statistics"""
+#     try:
+#         url = request.args.get('url')
+#         if not url:
+#             return standard_response(
+#                 success=False,
+#                 status_code=400,
+#                 message="URL parameter is required"
+#             )
+#
+#         # Find the URL in database
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="URL not found"
+#             )
+#
+#         # Process IP click data
+#         ip_stats = []
+#         if 'ip_clicks' in url_doc:
+#             for ip, dates in url_doc['ip_clicks'].items():
+#                 for date_str, count in dates.items():
+#                     ip_stats.append({
+#                         'ip': ip,
+#                         'date': date_str,
+#                         'count': count
+#                     })
+#
+#         return standard_response(
+#             message="IP statistics retrieved successfully",
+#             data={
+#                 'url': url,
+#                 'total_hits': url_doc.get('hit_count', 0),
+#                 'ip_stats': ip_stats
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
 
 
 
@@ -1531,6 +1655,397 @@ def get_urls():
 
 
 
+
+@app.route('/api/track-ip', methods=['POST'])
+def track_link_ip():
+    """Track a link hit with IP address"""
+    try:
+        url = request.json.get('url')
+        if not url:
+            return standard_response(
+                success=False,
+                status_code=400,
+                message="URL is required"
+            )
+
+        ip_address = request.remote_addr
+        if request.headers.getlist("X-Forwarded-For"):
+            ip_address = request.headers.getlist("X-Forwarded-For")[0]
+
+        current_date = datetime.utcnow().date().isoformat()
+
+        url_doc = mongo.db.urls.find_one({'url': url})
+        if not url_doc:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="URL not found"
+            )
+
+        mongo.db.urls.update_one(
+            {'_id': url_doc['_id']},
+            {
+                '$inc': {'hit_count': 1},
+                '$push': {
+                    'access_logs': {
+                        'ip': ip_address,
+                        'timestamp': datetime.utcnow()
+                    }
+                }
+            }
+        )
+
+        ip_clicks = url_doc.get('ip_clicks', {})
+        if ip_address not in ip_clicks:
+            ip_clicks[ip_address] = {}
+
+        ip_clicks[ip_address][current_date] = ip_clicks[ip_address].get(current_date, 0) + 1
+
+        mongo.db.urls.update_one(
+            {'_id': url_doc['_id']},
+            {
+                '$set': {'ip_clicks': ip_clicks}
+            }
+        )
+
+        return standard_response(
+            message="Link access tracked successfully",
+            data={
+                'url': url,
+                'ip': ip_address,
+                'date': current_date,
+                'total_hits': url_doc.get('hit_count', 0) + 1
+            }
+        )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+
+
+
+
+# @app.route('/api/ip-stats', methods=['GET'])
+# def get_ip_stats():
+#     """Get IP-based click statistics with complete IP strings"""
+#     try:
+#         url = request.args.get('url')
+#         if not url:
+#             return standard_response(
+#                 success=False,
+#                 status_code=400,
+#                 message="URL parameter is required"
+#             )
+#
+#         # Find the URL in database
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="URL not found"
+#             )
+#
+#         # Process IP click data - keeping IPs as complete strings
+#         ip_stats = []
+#         if 'ip_clicks' in url_doc:
+#             for ip, dates in url_doc['ip_clicks'].items():
+#                 for date_str, count in dates.items():
+#                     ip_stats.append({
+#                         'ip': str(ip),  # Ensure IP remains as complete string
+#                         'date': date_str,
+#                         'count': count
+#                     })
+#
+#         return standard_response(
+#             message="IP statistics retrieved successfully",
+#             data={
+#                 'url': url,
+#                 'total_hits': url_doc.get('hit_count', 0),
+#                 'ip_stats': ip_stats  # Returns array with complete IP strings
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
+
+@app.route('/api/ip-stats', methods=['GET'])
+def get_ip_stats():
+    """Get IP-based click statistics grouped by IP with date/count list"""
+    try:
+        url = request.args.get('url')
+        if not url:
+            return standard_response(
+                success=False,
+                status_code=400,
+                message="URL parameter is required"
+            )
+
+        url_doc = mongo.db.urls.find_one({'url': url})
+        if not url_doc:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="URL not found"
+            )
+
+        ip_stats = []
+        ip_clicks = url_doc.get('ip_clicks', {})
+
+        for ip_str in ip_clicks:
+            date_counts = ip_clicks[ip_str]
+            count_list = []
+
+            for date_str in date_counts:
+                count_list.append({
+                    "datetime": date_str,
+                    "heat_count": date_counts[date_str]
+                })
+
+            ip_stats.append({
+                "ip": ip_str,
+                "count": count_list
+            })
+
+        return standard_response(
+            message="IP statistics retrieved successfully",
+            data={
+                'url': url,
+                'total_hits': url_doc.get('hit_count', 0),
+                'ip_stats': ip_stats
+            }
+        )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+
+
+
+
+
+
+######################################################
+
+
+
+
+
+@app.route('/api/sentences', methods=['POST'])
+def save_sentence():
+    """Save a sentence to the database"""
+    data = request.get_json()
+
+    # Validate input
+    if not data or 'text' not in data:
+        return standard_response(
+            success=False,
+            status_code=400,
+            message="Sentence text is required"
+        )
+
+    try:
+        text = data['text']
+        user_name = data.get('user_name', 'anonymous')
+        category = data.get('category', 'general')
+
+        # Create document
+        sentence_doc = {
+            'text': text,
+            'user_name': user_name,
+            'category': category,
+            'created_at': datetime.utcnow(),
+            'updated_at': datetime.utcnow()
+        }
+
+        # Insert into MongoDB
+        result = mongo.db.sentences.insert_one(sentence_doc)
+
+        return standard_response(
+            status_code=201,
+            message="Sentence saved successfully",
+            data={
+                'sentence_id': str(result.inserted_id),
+                'text': text,
+                'user_name': user_name,
+                'category': category
+            }
+        )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+@app.route('/api/sentences', methods=['GET'])
+def get_sentences():
+    """Get saved sentences with optional filtering"""
+    try:
+        limit = int(request.args.get('limit', 10))
+        user_name = request.args.get('user_name')
+        category = request.args.get('category')
+
+        # Build query
+        query = {}
+        if user_name:
+            query['user_name'] = user_name
+        if category:
+            query['category'] = category
+
+        # Get sentences from MongoDB
+        sentences = list(mongo.db.sentences.find(query)
+                            .sort('created_at', -1)
+                            .limit(limit))
+
+        # Convert ObjectId to string and format datetime
+        formatted_sentences = []
+        for sentence in sentences:
+            sentence = convert_objectid_to_str(sentence)
+            sentence['created_at'] = sentence['created_at'].isoformat() + 'Z'
+            sentence['updated_at'] = sentence['updated_at'].isoformat() + 'Z'
+            formatted_sentences.append(sentence)
+
+        return standard_response(
+            message="Sentences retrieved successfully",
+            data=formatted_sentences
+        )
+
+    except ValueError:
+        return standard_response(
+            success=False,
+            status_code=400,
+            message="Invalid limit parameter"
+        )
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+@app.route('/api/sentences/<sentence_id>', methods=['PUT'])
+def update_sentence(sentence_id):
+    """Update an existing sentence"""
+    data = request.get_json()
+
+    # Validate input
+    if not data or 'text' not in data:
+        return standard_response(
+            success=False,
+            status_code=400,
+            message="Sentence text is required for update"
+        )
+
+    try:
+        # Check if the sentence exists
+        existing_sentence = mongo.db.sentences.find_one({'_id': ObjectId(sentence_id)})
+        if not existing_sentence:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="Sentence not found"
+            )
+
+        # Prepare update data
+        update_data = {
+            'text': data['text'],
+            'updated_at': datetime.utcnow()
+        }
+
+        # Add optional fields if provided
+        if 'user_name' in data:
+            update_data['user_name'] = data['user_name']
+        if 'category' in data:
+            update_data['category'] = data['category']
+
+        # Update the sentence in MongoDB
+        result = mongo.db.sentences.update_one(
+            {'_id': ObjectId(sentence_id)},
+            {'$set': update_data}
+        )
+
+        if result.modified_count == 1:
+            # Get the updated document
+            updated_sentence = mongo.db.sentences.find_one({'_id': ObjectId(sentence_id)})
+            updated_sentence = convert_objectid_to_str(updated_sentence)
+            updated_sentence['created_at'] = updated_sentence['created_at'].isoformat() + 'Z'
+            updated_sentence['updated_at'] = updated_sentence['updated_at'].isoformat() + 'Z'
+
+            return standard_response(
+                message="Sentence updated successfully",
+                data=updated_sentence
+            )
+        else:
+            return standard_response(
+                success=False,
+                status_code=500,
+                message="Failed to update sentence"
+            )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+@app.route('/api/sentences/<sentence_id>', methods=['DELETE'])
+def delete_sentence(sentence_id):
+    """Delete a sentence"""
+    try:
+        # Check if the sentence exists
+        existing_sentence = mongo.db.sentences.find_one({'_id': ObjectId(sentence_id)})
+        if not existing_sentence:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="Sentence not found"
+            )
+
+        # Delete the sentence
+        result = mongo.db.sentences.delete_one({'_id': ObjectId(sentence_id)})
+
+        if result.deleted_count == 1:
+            return standard_response(
+                message="Sentence deleted successfully"
+            )
+        else:
+            return standard_response(
+                success=False,
+                status_code=500,
+                message="Failed to delete sentence"
+            )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
+
+
+#####################################################################################
 
 
 
@@ -1605,6 +2120,8 @@ def home():
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5200, debug=True)
+
+
 
 
 
