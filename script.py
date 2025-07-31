@@ -664,6 +664,72 @@ def delete_link(link_id):
 
 
 
+####################################################################
+
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#
+#         # Build query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')  # Gets the server's base URL
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=formatted_urls
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
+
+
+
+
+
 
 
 @app.route('/api/links', methods=['GET'])
@@ -700,6 +766,21 @@ def get_urls():
             # Still keep has_image for backward compatibility
             url['has_image'] = 'image_id' in url and url['image_id'] is not None
 
+            # Include ip_clicks if it exists
+            if 'ip_clicks' in url:
+                # Convert ip_clicks to a list format
+                ip_clicks_list = []
+                for ip, dates in url['ip_clicks'].items():
+                    for date_str, count in dates.items():
+                        ip_clicks_list.append({
+                            'ip': ip,
+                            'date': date_str,
+                            'count': count
+                        })
+                url['ip_clicks'] = ip_clicks_list
+            else:
+                url['ip_clicks'] = []
+
             # Remove the raw image_id if you still want to
             if 'image_id' in url:
                 del url['image_id']
@@ -723,6 +804,29 @@ def get_urls():
             status_code=500,
             message=str(e)
         )
+
+
+
+
+
+
+
+
+
+
+
+#######################################################
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -902,7 +1006,67 @@ def get_urls():
 
 
 
+@app.route('/api/links/<link_id>/username', methods=['PUT'])
+def update_link_username(link_id):
+    """Update the username associated with a link"""
+    data = request.get_json()
 
+    # Validate input
+    if not data or 'user_name' not in data:
+        return standard_response(
+            success=False,
+            status_code=400,
+            message="user_name is required"
+        )
+
+    try:
+        new_username = data['user_name']
+
+        # Check if the link exists
+        existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+        if not existing_link:
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="Link not found"
+            )
+
+        # Update the username
+        result = mongo.db.urls.update_one(
+            {'_id': ObjectId(link_id)},
+            {
+                '$set': {
+                    'user_name': new_username,
+                    'updated_at': datetime.utcnow()
+                }
+            }
+        )
+
+        if result.modified_count == 1:
+            # Get the updated document
+            updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+            updated_link = convert_objectid_to_str(updated_link)
+            updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+            if 'updated_at' in updated_link:
+                updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+
+            return standard_response(
+                message="Username updated successfully",
+                data=updated_link
+            )
+        else:
+            return standard_response(
+                success=False,
+                status_code=500,
+                message="Failed to update username"
+            )
+
+    except Exception as e:
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
 
 
 
