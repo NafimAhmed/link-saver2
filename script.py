@@ -1006,6 +1006,69 @@ def get_urls():
 
 
 
+# @app.route('/api/links/<link_id>/username', methods=['PUT'])
+# def update_link_username(link_id):
+#     """Update the username associated with a link"""
+#     data = request.get_json()
+#
+#     # Validate input
+#     if not data or 'user_name' not in data:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="user_name is required"
+#         )
+#
+#     try:
+#         new_username = data['user_name']
+#
+#         # Check if the link exists
+#         existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#         if not existing_link:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="Link not found"
+#             )
+#
+#         # Update the username
+#         result = mongo.db.urls.update_one(
+#             {'_id': ObjectId(link_id)},
+#             {
+#                 '$set': {
+#                     'user_name': new_username,
+#                     'updated_at': datetime.utcnow()
+#                 }
+#             }
+#         )
+#
+#         if result.modified_count == 1:
+#             # Get the updated document
+#             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#             updated_link = convert_objectid_to_str(updated_link)
+#             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+#             if 'updated_at' in updated_link:
+#                 updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+#
+#             return standard_response(
+#                 message="Username updated successfully",
+#                 data=updated_link
+#             )
+#         else:
+#             return standard_response(
+#                 success=False,
+#                 status_code=500,
+#                 message="Failed to update username"
+#             )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
 @app.route('/api/links/<link_id>/username', methods=['PUT'])
 def update_link_username(link_id):
     """Update the username associated with a link"""
@@ -1043,9 +1106,23 @@ def update_link_username(link_id):
         )
 
         if result.modified_count == 1:
-            # Get the updated document
+            # Get the updated document with ip_clicks
             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
             updated_link = convert_objectid_to_str(updated_link)
+
+            # Format ip_clicks as a list
+            ip_clicks_list = []
+            if 'ip_clicks' in updated_link:
+                for ip, dates in updated_link['ip_clicks'].items():
+                    for date_str, count in dates.items():
+                        ip_clicks_list.append({
+                            'ip': ip,
+                            'date': date_str,
+                            'count': count
+                        })
+                updated_link['ip_clicks'] = ip_clicks_list
+
+            # Format timestamps
             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
             if 'updated_at' in updated_link:
                 updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
@@ -1067,6 +1144,17 @@ def update_link_username(link_id):
             status_code=500,
             message=str(e)
         )
+
+
+
+
+
+
+
+
+
+
+
 
 
 
