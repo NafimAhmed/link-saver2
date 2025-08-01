@@ -821,32 +821,32 @@ def get_urls():
             query['user_name'] = user_name
 
         # Add date range filtering if provided
-        date_query = {}
-        if start_date_str:
-            try:
-                start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
-                date_query['$gte'] = start_date
-            except ValueError:
-                return standard_response(
-                    success=False,
-                    status_code=400,
-                    message="Invalid start_date format. Use YYYY-MM-DD"
-                )
+        if start_date_str or end_date_str:
+            date_query = {}
+            if start_date_str:
+                try:
+                    start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+                    date_query['$gte'] = start_date
+                except ValueError:
+                    return standard_response(
+                        success=False,
+                        status_code=400,
+                        message="Invalid start_date format. Use YYYY-MM-DD"
+                    )
 
-        if end_date_str:
-            try:
-                end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
-                # Include the entire end date by adding 1 day
-                end_date = end_date + timedelta(days=1)
-                date_query['$lt'] = end_date
-            except ValueError:
-                return standard_response(
-                    success=False,
-                    status_code=400,
-                    message="Invalid end_date format. Use YYYY-MM-DD"
-                )
+            if end_date_str:
+                try:
+                    end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+                    # Include the entire end date by adding 1 day
+                    end_date = end_date + timedelta(days=1)
+                    date_query['$lt'] = end_date
+                except ValueError:
+                    return standard_response(
+                        success=False,
+                        status_code=400,
+                        message="Invalid end_date format. Use YYYY-MM-DD"
+                    )
 
-        if date_query:
             query['created_at'] = date_query
 
         # Get URLs from MongoDB
@@ -892,18 +892,9 @@ def get_urls():
 
             formatted_urls.append(url)
 
-        # Add date filter info to response
-        response_data = {
-            'urls': formatted_urls,
-            'date_filter': {
-                'start_date': start_date_str,
-                'end_date': end_date_str
-            } if start_date_str or end_date_str else None
-        }
-
         return standard_response(
             message="URLs retrieved successfully",
-            data=response_data
+            data=formatted_urls
         )
 
     except ValueError:
@@ -918,6 +909,130 @@ def get_urls():
             status_code=500,
             message=str(e)
         )
+
+
+
+
+
+
+
+
+
+
+
+
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs with optional date range filtering"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#         start_date_str = request.args.get('start_date')
+#         end_date_str = request.args.get('end_date')
+#
+#         # Build base query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Add date range filtering if provided
+#         date_query = {}
+#         if start_date_str:
+#             try:
+#                 start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+#                 date_query['$gte'] = start_date
+#             except ValueError:
+#                 return standard_response(
+#                     success=False,
+#                     status_code=400,
+#                     message="Invalid start_date format. Use YYYY-MM-DD"
+#                 )
+#
+#         if end_date_str:
+#             try:
+#                 end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+#                 # Include the entire end date by adding 1 day
+#                 end_date = end_date + timedelta(days=1)
+#                 date_query['$lt'] = end_date
+#             except ValueError:
+#                 return standard_response(
+#                     success=False,
+#                     status_code=400,
+#                     message="Invalid end_date format. Use YYYY-MM-DD"
+#                 )
+#
+#         if date_query:
+#             query['created_at'] = date_query
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Include ip_clicks if it exists
+#             if 'ip_clicks' in url:
+#                 # Convert ip_clicks to a list format
+#                 ip_clicks_list = []
+#                 for ip, dates in url['ip_clicks'].items():
+#                     for date_str, count in dates.items():
+#                         ip_clicks_list.append({
+#                             'ip': ip,
+#                             'date': date_str,
+#                             'count': count
+#                         })
+#                 url['ip_clicks'] = ip_clicks_list
+#             else:
+#                 url['ip_clicks'] = []
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         # Add date filter info to response
+#         response_data = {
+#             'urls': formatted_urls,
+#             'date_filter': {
+#                 'start_date': start_date_str,
+#                 'end_date': end_date_str
+#             } if start_date_str or end_date_str else None
+#         }
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=response_data
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
 
 
 
@@ -1387,6 +1502,12 @@ def track_link_ip():
 #             status_code=500,
 #             message=str(e)
 #         )
+
+
+
+
+
+
 
 
 
