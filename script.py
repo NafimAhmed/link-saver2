@@ -873,55 +873,65 @@ def update_link_username(link_id):
 
 
 
+################This is the final code#############################################
+
+
+import requests
+
 
 @app.route('/api/track-ip', methods=['POST'])
 def track_link_ip():
     """Track a link hit with IP address"""
     try:
-        url = request.json.get('url')
+        # Get request data
+        data = request.get_json()
+        if not data:
+            return standard_response(success=False, status_code=400, message="No JSON data provided")
+
+        url = data.get('url')
         if not url:
             return standard_response(success=False, status_code=400, message="URL is required")
 
+        # Get IP address
         ip_address = request.remote_addr
         if request.headers.getlist("X-Forwarded-For"):
             ip_address = request.headers.getlist("X-Forwarded-For")[0]
 
         current_date = datetime.utcnow().date().isoformat()
 
-        # Get city
-        city = "Unknown"
+        # Get city using ip-api.com
+        city = "Private Network"
         try:
-            import geoip2.database
-            reader = geoip2.database.Reader('GeoLite2-City.mmdb')
-            response = reader.city(ip_address)
-            city = response.city.name or "Unknown"
-            reader.close()
-        except:
-            pass
+            response = requests.get(f'http://ip-api.com/json/{ip_address}?fields=status,message,city')
+            geo_data = response.json()
 
+            if geo_data.get('status') == 'success':
+                city = geo_data.get('city', 'Private Location')
+            else:
+                print(f"Geolocation error: {geo_data.get('message', 'Unknown error')}")
+        except Exception as geo_error:
+            print(f"Geolocation API error: {geo_error}")
+
+        # Find URL document
         url_doc = mongo.db.urls.find_one({'url': url})
         if not url_doc:
             return standard_response(success=False, status_code=404, message="URL not found")
 
+        # Update ip_clicks
         ip_clicks = url_doc.get('ip_clicks', {})
         if ip_address not in ip_clicks:
             ip_clicks[ip_address] = {}
 
-        # Handle both old (int) and new (dict) formats
-        current_entry = ip_clicks[ip_address].get(current_date, {})
-        if isinstance(current_entry, int):
-            # Convert old format to new format
-            ip_clicks[ip_address][current_date] = {
-                'count': current_entry + 1,
-                'city': city
-            }
-        else:
-            # Use new format
-            ip_clicks[ip_address][current_date] = {
-                'count': current_entry.get('count', 0) + 1,
-                'city': current_entry.get('city', city)  # Preserve existing city if available
-            }
+        # Handle both old and new formats
+        current_count = ip_clicks[ip_address].get(current_date, {}).get('count', 0) if isinstance(
+            ip_clicks[ip_address].get(current_date), dict) else ip_clicks[ip_address].get(current_date, 0)
 
+        ip_clicks[ip_address][current_date] = {
+            'count': current_count + 1,
+            'city': city
+        }
+
+        # Update database
         mongo.db.urls.update_one(
             {'_id': url_doc['_id']},
             {
@@ -937,6 +947,7 @@ def track_link_ip():
             }
         )
 
+        # Return success response
         return standard_response(
             message="Link access tracked successfully",
             data={
@@ -954,6 +965,192 @@ def track_link_ip():
 
 
 
+#############traial2#######################################################
+
+
+
+###############trial 2###############################################
+
+
+
+
+
+
+# @app.route('/api/track-ip', methods=['POST'])
+# def track_link_ip():
+#     """Track a link hit with IP address"""
+#     try:
+#         # Get request data
+#         data = request.get_json()
+#         if not data:
+#             return standard_response(success=False, status_code=400, message="No JSON data provided")
+#
+#         url = data.get('url')
+#         if not url:
+#             return standard_response(success=False, status_code=400, message="URL is required")
+#
+#         # Get IP address
+#         ip_address = request.remote_addr
+#         if request.headers.getlist("X-Forwarded-For"):
+#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
+#
+#         current_date = datetime.utcnow().date().isoformat()
+#
+#         # Get city - with better error handling
+#         city = "Unknown"
+#         try:
+#             import geoip2.database
+#             from geoip2.errors import AddressNotFoundError
+#
+#             db_path = 'GeoLite2-City.mmdb'
+#             if not os.path.exists(db_path):
+#                 raise FileNotFoundError("GeoLite2 database not found")
+#
+#             with geoip2.database.Reader(db_path) as reader:
+#                 try:
+#                     response = reader.city(ip_address)
+#                     city = response.city.name or "Unknown"
+#                 except AddressNotFoundError:
+#                     city = "Unknown (IP not in database)"
+#         except Exception as geo_error:
+#             print(f"Geolocation error: {geo_error}")
+#             city = "Unknown"
+#
+#         # Find URL document
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(success=False, status_code=404, message="URL not found")
+#
+#         # Update ip_clicks
+#         ip_clicks = url_doc.get('ip_clicks', {})
+#         if ip_address not in ip_clicks:
+#             ip_clicks[ip_address] = {}
+#
+#         # Handle both old and new formats
+#         current_count = ip_clicks[ip_address].get(current_date, {}).get('count', 0) if isinstance(
+#             ip_clicks[ip_address].get(current_date), dict) else ip_clicks[ip_address].get(current_date, 0)
+#
+#         ip_clicks[ip_address][current_date] = {
+#             'count': current_count + 1,
+#             'city': city
+#         }
+#
+#         # Update database
+#         mongo.db.urls.update_one(
+#             {'_id': url_doc['_id']},
+#             {
+#                 '$set': {'ip_clicks': ip_clicks},
+#                 '$inc': {'hit_count': 1},
+#                 '$push': {
+#                     'access_logs': {
+#                         'ip': ip_address,
+#                         'timestamp': datetime.utcnow(),
+#                         'city': city
+#                     }
+#                 }
+#             }
+#         )
+#
+#         # Return success response
+#         return standard_response(
+#             message="Link access tracked successfully",
+#             data={
+#                 'url': url,
+#                 'ip': ip_address,
+#                 'date': current_date,
+#                 'city': city,
+#                 'daily_hits': ip_clicks[ip_address][current_date]['count'],
+#                 'total_hits': url_doc.get('hit_count', 0) + 1
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(success=False, status_code=500, message=str(e))
+
+################################
+
+###################################
+
+# @app.route('/api/track-ip', methods=['POST'])
+# def track_link_ip():
+#     """Track a link hit with IP address"""
+#     try:
+#         url = request.json.get('url')
+#         if not url:
+#             return standard_response(success=False, status_code=400, message="URL is required")
+#
+#         ip_address = request.remote_addr
+#         if request.headers.getlist("X-Forwarded-For"):
+#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
+#
+#         current_date = datetime.utcnow().date().isoformat()
+#
+#         # Get city
+#         city = "Unknown"
+#         try:
+#             import geoip2.database
+#             reader = geoip2.database.Reader('GeoLite2-City.mmdb')
+#             response = reader.city(ip_address)
+#             city = response.city.name or "Unknown"
+#             reader.close()
+#         except:
+#             pass
+#
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(success=False, status_code=404, message="URL not found")
+#
+#         ip_clicks = url_doc.get('ip_clicks', {})
+#         if ip_address not in ip_clicks:
+#             ip_clicks[ip_address] = {}
+#
+#         # Handle both old (int) and new (dict) formats
+#         current_entry = ip_clicks[ip_address].get(current_date, {})
+#         if isinstance(current_entry, int):
+#             # Convert old format to new format
+#             ip_clicks[ip_address][current_date] = {
+#                 'count': current_entry + 1,
+#                 'city': city
+#             }
+#         else:
+#             # Use new format
+#             ip_clicks[ip_address][current_date] = {
+#                 'count': current_entry.get('count', 0) + 1,
+#                 'city': current_entry.get('city', city)  # Preserve existing city if available
+#             }
+#
+#         mongo.db.urls.update_one(
+#             {'_id': url_doc['_id']},
+#             {
+#                 '$set': {'ip_clicks': ip_clicks},
+#                 '$inc': {'hit_count': 1},
+#                 '$push': {
+#                     'access_logs': {
+#                         'ip': ip_address,
+#                         'timestamp': datetime.utcnow(),
+#                         'city': city
+#                     }
+#                 }
+#             }
+#         )
+#
+#         return standard_response(
+#             message="Link access tracked successfully",
+#             data={
+#                 'url': url,
+#                 'ip': ip_address,
+#                 'date': current_date,
+#                 'city': city,
+#                 'daily_hits': ip_clicks[ip_address][current_date]['count'],
+#                 'total_hits': url_doc.get('hit_count', 0) + 1
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(success=False, status_code=500, message=str(e))
+
+
+################This is the final code#############################################
 
 # @app.route('/api/track-ip', methods=['POST'])
 # def track_link_ip():
