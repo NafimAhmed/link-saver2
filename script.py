@@ -21,7 +21,7 @@ app = Flask(__name__)
 CORS(app)
 
 # Configure MongoDB
-app.config['MONGO_URI'] = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/link_saver')
+app.config['MONGO_URI'] = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/link_saver2')
 mongo = PyMongo(app)
 
 # Initialize GridFS
@@ -1754,7 +1754,7 @@ def home():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5200, debug=True)
+    app.run(host='0.0.0.0', port=5300, debug=True)
 
 
 
