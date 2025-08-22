@@ -1,7 +1,4 @@
-
-
-
-
+# import ssl
 
 from bson import ObjectId
 from flask import Flask, request, jsonify, send_file
@@ -151,6 +148,82 @@ def get_link_image(link_id):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+# @app.route('/api/links/<link_id>', methods=['PUT'])
+# def update_link(link_id):
+#     """Update an existing URL"""
+#     data = request.get_json()
+#
+#     # Validate input
+#     if not data or 'url' not in data:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="URL is required for update"
+#         )
+#
+#     try:
+#         # Check if the link exists
+#         existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#         if not existing_link:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="Link not found"
+#             )
+#
+#         # Prepare update data
+#         update_data = {
+#             'url': data['url'],
+#             'updated_at': datetime.utcnow()
+#         }
+#
+#         # Add optional fields if provided
+#         if 'user_name' in data:
+#             update_data['user_name'] = data['user_name']
+#
+#         # Update the link in MongoDB
+#         result = mongo.db.urls.update_one(
+#             {'_id': ObjectId(link_id)},
+#             {'$set': update_data}
+#         )
+#
+#         if result.modified_count == 1:
+#             # Get the updated document
+#             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#             updated_link = convert_objectid_to_str(updated_link)
+#             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+#             if 'updated_at' in updated_link:
+#                 updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+#
+#             return standard_response(
+#                 message="Link updated successfully",
+#                 data=updated_link
+#             )
+#         else:
+#             return standard_response(
+#                 success=False,
+#                 status_code=500,
+#                 message="Failed to update link"
+#             )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e))
 
 
 @app.route('/api/links/<link_id>', methods=['PUT'])
@@ -588,7 +661,146 @@ def delete_link(link_id):
 
 
 
+####################################################################
 
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#
+#         # Build query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')  # Gets the server's base URL
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=formatted_urls
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
+
+
+
+
+
+#############################################################
+
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#
+#         # Build query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')  # Gets the server's base URL
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Include ip_clicks if it exists
+#             if 'ip_clicks' in url:
+#                 # Convert ip_clicks to a list format
+#                 ip_clicks_list = []
+#                 for ip, dates in url['ip_clicks'].items():
+#                     for date_str, count in dates.items():
+#                         ip_clicks_list.append({
+#                             'ip': ip,
+#                             'date': date_str,
+#                             'count': count
+#                         })
+#                 url['ip_clicks'] = ip_clicks_list
+#             else:
+#                 url['ip_clicks'] = []
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=formatted_urls
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
 
 
 @app.route('/api/links', methods=['GET'])
@@ -702,7 +914,490 @@ def get_urls():
 
 
 
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs with optional date range filtering"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#         start_date_str = request.args.get('start_date')
+#         end_date_str = request.args.get('end_date')
+#
+#         # Build base query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Add date range filtering if provided
+#         if start_date_str or end_date_str:
+#             date_query = {}
+#             if start_date_str:
+#                 try:
+#                     start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+#                     date_query['$gte'] = start_date
+#                 except ValueError:
+#                     return standard_response(
+#                         success=False,
+#                         status_code=400,
+#                         message="Invalid start_date format. Use YYYY-MM-DD"
+#                     )
+#
+#             if end_date_str:
+#                 try:
+#                     end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+#                     # Include the entire end date by adding 1 day
+#                     end_date = end_date + timedelta(days=1)
+#                     date_query['$lt'] = end_date
+#                 except ValueError:
+#                     return standard_response(
+#                         success=False,
+#                         status_code=400,
+#                         message="Invalid end_date format. Use YYYY-MM-DD"
+#                     )
+#
+#             query['created_at'] = date_query
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Include ip_clicks if it exists
+#             if 'ip_clicks' in url:
+#                 # Convert ip_clicks to a list format
+#                 ip_clicks_list = []
+#                 for ip, dates in url['ip_clicks'].items():
+#                     for date_str, count in dates.items():
+#                         ip_clicks_list.append({
+#                             'ip': ip,
+#                             'date': date_str,
+#                             'count': count
+#                         })
+#                 url['ip_clicks'] = ip_clicks_list
+#             else:
+#                 url['ip_clicks'] = []
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=formatted_urls
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
 
+
+
+
+
+
+
+
+
+
+
+
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs with optional date range filtering"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#         start_date_str = request.args.get('start_date')
+#         end_date_str = request.args.get('end_date')
+#
+#         # Build base query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Add date range filtering if provided
+#         date_query = {}
+#         if start_date_str:
+#             try:
+#                 start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+#                 date_query['$gte'] = start_date
+#             except ValueError:
+#                 return standard_response(
+#                     success=False,
+#                     status_code=400,
+#                     message="Invalid start_date format. Use YYYY-MM-DD"
+#                 )
+#
+#         if end_date_str:
+#             try:
+#                 end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+#                 # Include the entire end date by adding 1 day
+#                 end_date = end_date + timedelta(days=1)
+#                 date_query['$lt'] = end_date
+#             except ValueError:
+#                 return standard_response(
+#                     success=False,
+#                     status_code=400,
+#                     message="Invalid end_date format. Use YYYY-MM-DD"
+#                 )
+#
+#         if date_query:
+#             query['created_at'] = date_query
+#
+#         # Get URLs from MongoDB
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Base URL for image links
+#         base_url = request.url_root.rstrip('/')
+#
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#
+#             # Add image URL if image exists
+#             if 'image_id' in url and url['image_id']:
+#                 url['image_url'] = f"{base_url}/api/links/{url['_id']}/image"
+#             else:
+#                 url['image_url'] = None
+#
+#             # Still keep has_image for backward compatibility
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#
+#             # Include ip_clicks if it exists
+#             if 'ip_clicks' in url:
+#                 # Convert ip_clicks to a list format
+#                 ip_clicks_list = []
+#                 for ip, dates in url['ip_clicks'].items():
+#                     for date_str, count in dates.items():
+#                         ip_clicks_list.append({
+#                             'ip': ip,
+#                             'date': date_str,
+#                             'count': count
+#                         })
+#                 url['ip_clicks'] = ip_clicks_list
+#             else:
+#                 url['ip_clicks'] = []
+#
+#             # Remove the raw image_id if you still want to
+#             if 'image_id' in url:
+#                 del url['image_id']
+#
+#             formatted_urls.append(url)
+#
+#         # Add date filter info to response
+#         response_data = {
+#             'urls': formatted_urls,
+#             'date_filter': {
+#                 'start_date': start_date_str,
+#                 'end_date': end_date_str
+#             } if start_date_str or end_date_str else None
+#         }
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=response_data
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
+
+
+
+#######################################################
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# @app.route('/api/links', methods=['GET'])
+# def get_urls():
+#     """Get all saved URLs"""
+#     try:
+#         limit = int(request.args.get('limit', 10))
+#         user_name = request.args.get('user_name')
+#
+#         # Build query
+#         query = {}
+#         if user_name:
+#             query['user_name'] = user_name
+#
+#         # Get URLs from MongoDB with optional filtering
+#         urls = list(mongo.db.urls.find(query)
+#                     .sort('created_at', -1)
+#                     .limit(limit))
+#
+#         # Convert ObjectId to string and format datetime
+#         formatted_urls = []
+#         for url in urls:
+#             url = convert_objectid_to_str(url)
+#             url['created_at'] = url['created_at'].isoformat() + 'Z'
+#             url['has_image'] = 'image_id' in url and url['image_id'] is not None
+#             if 'image_id' in url:
+#                 del url['image_id']  # Don't expose the raw image_id
+#             formatted_urls.append(url)
+#
+#         return standard_response(
+#             message="URLs retrieved successfully",
+#             data=formatted_urls
+#         )
+#
+#     except ValueError:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="Invalid limit parameter"
+#         )
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+##################################################################################
+
+
+# @app.route('/api/track-ip', methods=['POST'])
+# def track_link_ip():
+#     """Track a link hit with IP address"""
+#     try:
+#         url = request.json.get('url')
+#         if not url:
+#             return standard_response(
+#                 success=False,
+#                 status_code=400,
+#                 message="URL is required"
+#             )
+#
+#         # Get client IP address
+#         if request.headers.getlist("X-Forwarded-For"):
+#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
+#         else:
+#             ip_address = request.remote_addr
+#
+#         # Find the URL in database
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="URL not found"
+#             )
+#
+#         # Get current date (UTC)
+#         current_date = datetime.utcnow().date()
+#         date_str = current_date.isoformat()
+#
+#         # Update tracking data
+#         update_result = mongo.db.urls.update_one(
+#             {'_id': url_doc['_id']},
+#             {
+#                 '$inc': {'hit_count': 1},
+#                 '$push': {
+#                     'access_logs': {
+#                         'ip': ip_address,
+#                         'timestamp': datetime.utcnow()
+#                     }
+#                 },
+#                 '$inc': {f'ip_clicks.{ip_address}.{date_str}': 1}
+#             },
+#             upsert=True
+#         )
+#
+#         # If the ip_clicks field doesn't exist for this IP, initialize it
+#         if update_result.modified_count == 0:
+#             mongo.db.urls.update_one(
+#                 {'_id': url_doc['_id']},
+#                 {
+#                     '$set': {
+#                         f'ip_clicks.{ip_address}.{date_str}': 1
+#                     }
+#                 }
+#             )
+#
+#         return standard_response(
+#             message="Link access tracked successfully",
+#             data={
+#                 'url': url,
+#                 'ip': ip_address,
+#                 'date': date_str,
+#                 'total_hits': url_doc.get('hit_count', 0) + 1
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+#
+#
+#
+# @app.route('/api/ip-stats', methods=['GET'])
+# def get_ip_stats():
+#     """Get IP-based click statistics"""
+#     try:
+#         url = request.args.get('url')
+#         if not url:
+#             return standard_response(
+#                 success=False,
+#                 status_code=400,
+#                 message="URL parameter is required"
+#             )
+#
+#         # Find the URL in database
+#         url_doc = mongo.db.urls.find_one({'url': url})
+#         if not url_doc:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="URL not found"
+#             )
+#
+#         # Process IP click data
+#         ip_stats = []
+#         if 'ip_clicks' in url_doc:
+#             for ip, dates in url_doc['ip_clicks'].items():
+#                 for date_str, count in dates.items():
+#                     ip_stats.append({
+#                         'ip': ip,
+#                         'date': date_str,
+#                         'count': count
+#                     })
+#
+#         return standard_response(
+#             message="IP statistics retrieved successfully",
+#             data={
+#                 'url': url,
+#                 'total_hits': url_doc.get('hit_count', 0),
+#                 'ip_stats': ip_stats
+#             }
+#         )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
+
+
+
+
+# @app.route('/api/links/<link_id>/username', methods=['PUT'])
+# def update_link_username(link_id):
+#     """Update the username associated with a link"""
+#     data = request.get_json()
+#
+#     # Validate input
+#     if not data or 'user_name' not in data:
+#         return standard_response(
+#             success=False,
+#             status_code=400,
+#             message="user_name is required"
+#         )
+#
+#     try:
+#         new_username = data['user_name']
+#
+#         # Check if the link exists
+#         existing_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#         if not existing_link:
+#             return standard_response(
+#                 success=False,
+#                 status_code=404,
+#                 message="Link not found"
+#             )
+#
+#         # Update the username
+#         result = mongo.db.urls.update_one(
+#             {'_id': ObjectId(link_id)},
+#             {
+#                 '$set': {
+#                     'user_name': new_username,
+#                     'updated_at': datetime.utcnow()
+#                 }
+#             }
+#         )
+#
+#         if result.modified_count == 1:
+#             # Get the updated document
+#             updated_link = mongo.db.urls.find_one({'_id': ObjectId(link_id)})
+#             updated_link = convert_objectid_to_str(updated_link)
+#             updated_link['created_at'] = updated_link['created_at'].isoformat() + 'Z'
+#             if 'updated_at' in updated_link:
+#                 updated_link['updated_at'] = updated_link['updated_at'].isoformat() + 'Z'
+#
+#             return standard_response(
+#                 message="Username updated successfully",
+#                 data=updated_link
+#             )
+#         else:
+#             return standard_response(
+#                 success=False,
+#                 status_code=500,
+#                 message="Failed to update username"
+#             )
+#
+#     except Exception as e:
+#         return standard_response(
+#             success=False,
+#             status_code=500,
+#             message=str(e)
+#         )
 
 
 @app.route('/api/links/<link_id>/username', methods=['PUT'])
@@ -789,399 +1484,98 @@ def update_link_username(link_id):
 
 
 
-##################################################################
-
-
-# @app.route('/api/track-ip', methods=['POST'])
-# def track_link_ip():
-#     """Track a link hit with IP address"""
-#     try:
-#         # Get URL from request
-#         data = request.get_json()
-#         url = data.get('url')
-#         if not url:
-#             return standard_response(
-#                 success=False,
-#                 status_code=400,
-#                 message="URL is required"
-#             )
-#
-#         # Get IP address (handles proxies via X-Forwarded-For)
-#         ip_address = request.remote_addr
-#         if request.headers.getlist("X-Forwarded-For"):
-#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
-#
-#         # Get current date in YYYY-MM-DD format
-#         current_date = datetime.utcnow().date().isoformat()
-#
-#         # Find the URL document in MongoDB
-#         url_doc = mongo.db.urls.find_one({'url': url})
-#         if not url_doc:
-#             return standard_response(
-#                 success=False,
-#                 status_code=404,
-#                 message="URL not found"
-#             )
-#
-#         # Get or initialize the ip_clicks structure
-#         ip_clicks = url_doc.get('ip_clicks', {})
-#
-#         # Use the full IP string as key (e.g., "127.0.0.1")
-#         ip_str = ip_address
-#
-#         # Initialize the IP entry if it doesn't exist
-#         if ip_str not in ip_clicks:
-#             ip_clicks[ip_str] = {}
-#
-#         # Increment count for current date
-#         current_date_str = current_date  # Already in YYYY-MM-DD format
-#         ip_clicks[ip_str][current_date_str] = ip_clicks[ip_str].get(current_date_str, 0) + 1
-#
-#         # Update the document in MongoDB
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$set': {'ip_clicks': ip_clicks},
-#                 '$inc': {'hit_count': 1},  # Also increment total hit count
-#                 '$push': {  # Add to access logs
-#                     'access_logs': {
-#                         'ip': ip_address,
-#                         'timestamp': datetime.utcnow()
-#                     }
-#                 }
-#             }
-#         )
-#
-#         return standard_response(
-#             message="Link access tracked successfully",
-#             data={
-#                 'url': url,
-#                 'ip': ip_address,
-#                 'date': current_date,
-#                 'daily_hits': ip_clicks[ip_str][current_date_str],
-#                 'total_hits': url_doc.get('hit_count', 0) + 1
-#             }
-#         )
-#
-#     except Exception as e:
-#         return standard_response(
-#             success=False,
-#             status_code=500,
-#             message=str(e)
-#         )
 
 
 
-
-################This is the final code#############################################
-
-
-import requests
 
 
 @app.route('/api/track-ip', methods=['POST'])
 def track_link_ip():
     """Track a link hit with IP address"""
     try:
-        # Get request data
-        data = request.get_json()
-        if not data:
-            return standard_response(success=False, status_code=400, message="No JSON data provided")
-
-        url = data.get('url')
+        url = request.json.get('url')
         if not url:
-            return standard_response(success=False, status_code=400, message="URL is required")
+            return standard_response(
+                success=False,
+                status_code=400,
+                message="URL is required"
+            )
 
-        # Get IP address
         ip_address = request.remote_addr
         if request.headers.getlist("X-Forwarded-For"):
             ip_address = request.headers.getlist("X-Forwarded-For")[0]
 
         current_date = datetime.utcnow().date().isoformat()
 
-        # Get city using ip-api.com
-        city = "Private Network"
-        try:
-            response = requests.get(f'http://ip-api.com/json/{ip_address}?fields=status,message,city')
-            geo_data = response.json()
-
-            if geo_data.get('status') == 'success':
-                city = geo_data.get('city', 'Private Location')
-            else:
-                print(f"Geolocation error: {geo_data.get('message', 'Unknown error')}")
-        except Exception as geo_error:
-            print(f"Geolocation API error: {geo_error}")
-
-        # Find URL document
         url_doc = mongo.db.urls.find_one({'url': url})
         if not url_doc:
-            return standard_response(success=False, status_code=404, message="URL not found")
+            return standard_response(
+                success=False,
+                status_code=404,
+                message="URL not found"
+            )
 
-        # Update ip_clicks
-        ip_clicks = url_doc.get('ip_clicks', {})
-        if ip_address not in ip_clicks:
-            ip_clicks[ip_address] = {}
-
-        # Handle both old and new formats
-        current_count = ip_clicks[ip_address].get(current_date, {}).get('count', 0) if isinstance(
-            ip_clicks[ip_address].get(current_date), dict) else ip_clicks[ip_address].get(current_date, 0)
-
-        ip_clicks[ip_address][current_date] = {
-            'count': current_count + 1,
-            'city': city
-        }
-
-        # Update database
         mongo.db.urls.update_one(
             {'_id': url_doc['_id']},
             {
-                '$set': {'ip_clicks': ip_clicks},
                 '$inc': {'hit_count': 1},
                 '$push': {
                     'access_logs': {
                         'ip': ip_address,
-                        'timestamp': datetime.utcnow(),
-                        'city': city
+                        'timestamp': datetime.utcnow()
                     }
                 }
             }
         )
 
-        # Return success response
+        ip_clicks = url_doc.get('ip_clicks', {})
+        if ip_address not in ip_clicks:
+            ip_clicks[ip_address] = {}
+
+        ip_clicks[ip_address][current_date] = ip_clicks[ip_address].get(current_date, 0) + 1
+
+        mongo.db.urls.update_one(
+            {'_id': url_doc['_id']},
+            {
+                '$set': {'ip_clicks': ip_clicks}
+            }
+        )
+
         return standard_response(
             message="Link access tracked successfully",
             data={
                 'url': url,
                 'ip': ip_address,
                 'date': current_date,
-                'city': city,
-                'daily_hits': ip_clicks[ip_address][current_date]['count'],
                 'total_hits': url_doc.get('hit_count', 0) + 1
             }
         )
 
     except Exception as e:
-        return standard_response(success=False, status_code=500, message=str(e))
-
-
-
-#############traial2#######################################################
-
-
-
-###############trial 2###############################################
+        return standard_response(
+            success=False,
+            status_code=500,
+            message=str(e)
+        )
 
 
 
 
 
 
-# @app.route('/api/track-ip', methods=['POST'])
-# def track_link_ip():
-#     """Track a link hit with IP address"""
+# @app.route('/api/ip-stats', methods=['GET'])
+# def get_ip_stats():
+#     """Get IP-based click statistics with complete IP strings"""
 #     try:
-#         # Get request data
-#         data = request.get_json()
-#         if not data:
-#             return standard_response(success=False, status_code=400, message="No JSON data provided")
-#
-#         url = data.get('url')
-#         if not url:
-#             return standard_response(success=False, status_code=400, message="URL is required")
-#
-#         # Get IP address
-#         ip_address = request.remote_addr
-#         if request.headers.getlist("X-Forwarded-For"):
-#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
-#
-#         current_date = datetime.utcnow().date().isoformat()
-#
-#         # Get city - with better error handling
-#         city = "Unknown"
-#         try:
-#             import geoip2.database
-#             from geoip2.errors import AddressNotFoundError
-#
-#             db_path = 'GeoLite2-City.mmdb'
-#             if not os.path.exists(db_path):
-#                 raise FileNotFoundError("GeoLite2 database not found")
-#
-#             with geoip2.database.Reader(db_path) as reader:
-#                 try:
-#                     response = reader.city(ip_address)
-#                     city = response.city.name or "Unknown"
-#                 except AddressNotFoundError:
-#                     city = "Unknown (IP not in database)"
-#         except Exception as geo_error:
-#             print(f"Geolocation error: {geo_error}")
-#             city = "Unknown"
-#
-#         # Find URL document
-#         url_doc = mongo.db.urls.find_one({'url': url})
-#         if not url_doc:
-#             return standard_response(success=False, status_code=404, message="URL not found")
-#
-#         # Update ip_clicks
-#         ip_clicks = url_doc.get('ip_clicks', {})
-#         if ip_address not in ip_clicks:
-#             ip_clicks[ip_address] = {}
-#
-#         # Handle both old and new formats
-#         current_count = ip_clicks[ip_address].get(current_date, {}).get('count', 0) if isinstance(
-#             ip_clicks[ip_address].get(current_date), dict) else ip_clicks[ip_address].get(current_date, 0)
-#
-#         ip_clicks[ip_address][current_date] = {
-#             'count': current_count + 1,
-#             'city': city
-#         }
-#
-#         # Update database
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$set': {'ip_clicks': ip_clicks},
-#                 '$inc': {'hit_count': 1},
-#                 '$push': {
-#                     'access_logs': {
-#                         'ip': ip_address,
-#                         'timestamp': datetime.utcnow(),
-#                         'city': city
-#                     }
-#                 }
-#             }
-#         )
-#
-#         # Return success response
-#         return standard_response(
-#             message="Link access tracked successfully",
-#             data={
-#                 'url': url,
-#                 'ip': ip_address,
-#                 'date': current_date,
-#                 'city': city,
-#                 'daily_hits': ip_clicks[ip_address][current_date]['count'],
-#                 'total_hits': url_doc.get('hit_count', 0) + 1
-#             }
-#         )
-#
-#     except Exception as e:
-#         return standard_response(success=False, status_code=500, message=str(e))
-
-################################
-
-###################################
-
-# @app.route('/api/track-ip', methods=['POST'])
-# def track_link_ip():
-#     """Track a link hit with IP address"""
-#     try:
-#         url = request.json.get('url')
-#         if not url:
-#             return standard_response(success=False, status_code=400, message="URL is required")
-#
-#         ip_address = request.remote_addr
-#         if request.headers.getlist("X-Forwarded-For"):
-#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
-#
-#         current_date = datetime.utcnow().date().isoformat()
-#
-#         # Get city
-#         city = "Unknown"
-#         try:
-#             import geoip2.database
-#             reader = geoip2.database.Reader('GeoLite2-City.mmdb')
-#             response = reader.city(ip_address)
-#             city = response.city.name or "Unknown"
-#             reader.close()
-#         except:
-#             pass
-#
-#         url_doc = mongo.db.urls.find_one({'url': url})
-#         if not url_doc:
-#             return standard_response(success=False, status_code=404, message="URL not found")
-#
-#         ip_clicks = url_doc.get('ip_clicks', {})
-#         if ip_address not in ip_clicks:
-#             ip_clicks[ip_address] = {}
-#
-#         # Handle both old (int) and new (dict) formats
-#         current_entry = ip_clicks[ip_address].get(current_date, {})
-#         if isinstance(current_entry, int):
-#             # Convert old format to new format
-#             ip_clicks[ip_address][current_date] = {
-#                 'count': current_entry + 1,
-#                 'city': city
-#             }
-#         else:
-#             # Use new format
-#             ip_clicks[ip_address][current_date] = {
-#                 'count': current_entry.get('count', 0) + 1,
-#                 'city': current_entry.get('city', city)  # Preserve existing city if available
-#             }
-#
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$set': {'ip_clicks': ip_clicks},
-#                 '$inc': {'hit_count': 1},
-#                 '$push': {
-#                     'access_logs': {
-#                         'ip': ip_address,
-#                         'timestamp': datetime.utcnow(),
-#                         'city': city
-#                     }
-#                 }
-#             }
-#         )
-#
-#         return standard_response(
-#             message="Link access tracked successfully",
-#             data={
-#                 'url': url,
-#                 'ip': ip_address,
-#                 'date': current_date,
-#                 'city': city,
-#                 'daily_hits': ip_clicks[ip_address][current_date]['count'],
-#                 'total_hits': url_doc.get('hit_count', 0) + 1
-#             }
-#         )
-#
-#     except Exception as e:
-#         return standard_response(success=False, status_code=500, message=str(e))
-
-
-################This is the final code#############################################
-
-# @app.route('/api/track-ip', methods=['POST'])
-# def track_link_ip():
-#     """Track a link hit with IP address"""
-#     try:
-#         url = request.json.get('url')
+#         url = request.args.get('url')
 #         if not url:
 #             return standard_response(
 #                 success=False,
 #                 status_code=400,
-#                 message="URL is required"
+#                 message="URL parameter is required"
 #             )
 #
-#         ip_address = request.remote_addr
-#         if request.headers.getlist("X-Forwarded-For"):
-#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
-#
-#         current_date = datetime.utcnow().date().isoformat()
-#
-#         # --- ONLY NEW CODE ADDED STARTS HERE ---
-#         city = "Unknown"  # Default value if geolocation fails
-#         try:
-#             import geoip2.database
-#             reader = geoip2.database.Reader('GeoLite2-City.mmdb')
-#             response = reader.city(ip_address)
-#             city = response.city.name or "Unknown"
-#             reader.close()
-#         except:
-#             pass  # Silently fall back to "Unknown" if geolocation fails
-#         # --- ONLY NEW CODE ADDED ENDS HERE ---
-#
+#         # Find the URL in database
 #         url_doc = mongo.db.urls.find_one({'url': url})
 #         if not url_doc:
 #             return standard_response(
@@ -1190,35 +1584,23 @@ def track_link_ip():
 #                 message="URL not found"
 #             )
 #
-#         ip_clicks = url_doc.get('ip_clicks', {})
-#         if ip_address not in ip_clicks:
-#             ip_clicks[ip_address] = {}
-#
-#         ip_clicks[ip_address][current_date] = ip_clicks[ip_address].get(current_date, 0) + 1
-#
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$set': {'ip_clicks': ip_clicks},
-#                 # --- ONLY ADDED CITY TO ACCESS LOGS ---
-#                 '$push': {
-#                     'access_logs': {
-#                         'ip': ip_address,
-#                         'timestamp': datetime.utcnow(),
-#                         'city': city  # <-- Only added this line
-#                     }
-#                 }
-#             }
-#         )
+#         # Process IP click data - keeping IPs as complete strings
+#         ip_stats = []
+#         if 'ip_clicks' in url_doc:
+#             for ip, dates in url_doc['ip_clicks'].items():
+#                 for date_str, count in dates.items():
+#                     ip_stats.append({
+#                         'ip': str(ip),  # Ensure IP remains as complete string
+#                         'date': date_str,
+#                         'count': count
+#                     })
 #
 #         return standard_response(
-#             message="Link access tracked successfully",
+#             message="IP statistics retrieved successfully",
 #             data={
 #                 'url': url,
-#                 'ip': ip_address,
-#                 'date': current_date,
-#                 'total_hits': url_doc.get('hit_count', 0) + 1,
-#                 'city': city  # <-- Only added this line to response
+#                 'total_hits': url_doc.get('hit_count', 0),
+#                 'ip_stats': ip_stats  # Returns array with complete IP strings
 #             }
 #         )
 #
@@ -1228,91 +1610,6 @@ def track_link_ip():
 #             status_code=500,
 #             message=str(e)
 #         )
-
-
-
-
-
-
-
-
-
-
-# @app.route('/api/track-ip', methods=['POST'])
-# def track_link_ip():
-#     """Track a link hit with IP address"""
-#     try:
-#         url = request.json.get('url')
-#         if not url:
-#             return standard_response(
-#                 success=False,
-#                 status_code=400,
-#                 message="URL is required"
-#             )
-#
-#         ip_address = request.remote_addr
-#         if request.headers.getlist("X-Forwarded-For"):
-#             ip_address = request.headers.getlist("X-Forwarded-For")[0]
-#
-#         current_date = datetime.utcnow().date().isoformat()
-#
-#         url_doc = mongo.db.urls.find_one({'url': url})
-#         if not url_doc:
-#             return standard_response(
-#                 success=False,
-#                 status_code=404,
-#                 message="URL not found"
-#             )
-#
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$inc': {'hit_count': 1},
-#                 '$push': {
-#                     'access_logs': {
-#                         'ip': ip_address,
-#                         'timestamp': datetime.utcnow()
-#                     }
-#                 }
-#             }
-#         )
-#
-#         ip_clicks = url_doc.get('ip_clicks', {})
-#         if ip_address not in ip_clicks:
-#             ip_clicks[ip_address] = {}
-#
-#         ip_clicks[ip_address][current_date] = ip_clicks[ip_address].get(current_date, 0) + 1
-#
-#         mongo.db.urls.update_one(
-#             {'_id': url_doc['_id']},
-#             {
-#                 '$set': {'ip_clicks': ip_clicks}
-#             }
-#         )
-#
-#         return standard_response(
-#             message="Link access tracked successfully",
-#             data={
-#                 'url': url,
-#                 'ip': ip_address,
-#                 'date': current_date,
-#                 'total_hits': url_doc.get('hit_count', 0) + 1
-#             }
-#         )
-#
-#     except Exception as e:
-#         return standard_response(
-#             success=False,
-#             status_code=500,
-#             message=str(e)
-#         )
-
-
-
-
-
-#####################################################################
-
 
 
 
@@ -1754,6 +2051,8 @@ def home():
 
 
 if __name__ == '__main__':
+    # context = ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)
+    # context.load_cert_chain('cert.pem', 'key.pem')
     app.run(host='0.0.0.0', port=5300, debug=True)
 
 
